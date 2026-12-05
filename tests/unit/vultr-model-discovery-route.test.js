@@ -44,6 +44,15 @@ const CATALOGUE = {
   data: [
     model("glm-5.3-flash", ["text", "image", "file", "video"], ["text"]),
     model("deepseek-v4.1-flash-1017", ["text"], ["text"]),
+    model("glm-5.3-flash:free", ["text", "image"], ["text"]),
+    model("deepseek-v4.1-flash-1017:free", ["text"], ["text"]),
+    model("chatterbox:free", ["text"], ["speech"]),
+    model("whisper:free", ["audio"], ["transcription"]),
+    model("image:free", ["text"], ["image"]),
+    model("video:free", ["text"], ["video"]),
+    model("embedding:free", ["text"], ["embeddings"]),
+    model("reranker:free", ["text"], ["rerank"]),
+    { id: "missing-modalities:free" },
     model("chatterbox", ["text"], ["speech"]),
     model("whisper-large-v3-turbo", ["audio"], ["transcription"]),
     model("z-image-turbo", ["text"], ["image"]),
@@ -54,12 +63,15 @@ const CATALOGUE = {
 
 const request = () => new Request("http://localhost/api/providers/conn-vultr/models");
 
-describe("GET /api/providers/[id]/models — vultr", () => {
+describe.each([
+  { provider: "vultr", ids: ["glm-5.3-flash", "deepseek-v4.1-flash-1017"] },
+  { provider: "vultr-free", ids: ["glm-5.3-flash:free", "deepseek-v4.1-flash-1017:free"] },
+])("GET /api/providers/[id]/models — $provider", ({ provider, ids }) => {
   beforeEach(() => {
     vi.restoreAllMocks();
     mocks.getProviderConnectionById.mockResolvedValue({
       id: "conn-vultr",
-      provider: "vultr",
+      provider,
       apiKey: "sk-test",
       isActive: true,
     });
@@ -79,8 +91,11 @@ describe("GET /api/providers/[id]/models — vultr", () => {
     const body = await response.json();
 
     expect(String(fetchSpy.mock.calls[0][0])).toBe("https://api.vultrinference.com/v1/models");
-    expect(body.models.map((m) => m.id)).toEqual(["glm-5.3-flash", "deepseek-v4.1-flash-1017"]);
-    // Full upstream entry survives the filter, so the dashboard still gets names/metadata.
-    expect(body.models[0]).toMatchObject({ id: "glm-5.3-flash", name: "glm-5.3-flash" });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetchSpy.mock.calls[0][1].headers).get("Authorization")).toBe("Bearer sk-test");
+    expect(response.status).toBe(200);
+    expect(body.models.map((m) => m.id)).toEqual(ids);
+    // Full upstream entry survives the filter, including the :free suffix.
+    expect(body.models).toMatchObject(CATALOGUE.data.filter((entry) => ids.includes(entry.id)));
   });
 });

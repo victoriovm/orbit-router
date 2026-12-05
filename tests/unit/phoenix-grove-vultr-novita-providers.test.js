@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { PROVIDERS, PROVIDER_MODELS } from "../../open-sse/providers/index.js";
 import REGISTRY from "../../open-sse/providers/registry/index.js";
 import { parseModel, resolveProviderAlias } from "../../open-sse/services/model.js";
-import { AI_PROVIDERS, APIKEY_PROVIDERS } from "../../src/shared/constants/providers.js";
+import { AI_PROVIDERS, APIKEY_PROVIDERS, FREE_TIER_PROVIDERS } from "../../src/shared/constants/providers.js";
 
 const EXPECTED_PROVIDERS = [
   {
@@ -31,6 +31,44 @@ const EXPECTED_PROVIDERS = [
     validateUrl: "https://api.novita.ai/openai/models",
   },
 ];
+
+describe("Vultr Free provider", () => {
+  const paid = REGISTRY.find((provider) => provider.id === "vultr");
+  const free = REGISTRY.find((provider) => provider.id === "vultr-free");
+
+  it("inherits Vultr configuration with a distinct free-tier identity", () => {
+    expect(free).toEqual({
+      ...paid,
+      id: "vultr-free",
+      alias: "vultr-free",
+      uiAlias: "vultr-free",
+      category: "freeTier",
+      display: { ...paid.display, name: "Vultr Free" },
+    });
+    expect(REGISTRY.filter((provider) => provider.id === "vultr-free")).toHaveLength(1);
+    expect(free.transport).toBe(paid.transport);
+    expect(free.authModes).toBe(paid.authModes);
+    expect(PROVIDERS["vultr-free"]).toEqual(PROVIDERS.vultr);
+  });
+
+  it("appears in freeTier rather than the paid API-key category", () => {
+    expect(FREE_TIER_PROVIDERS["vultr-free"]).toMatchObject({
+      id: "vultr-free", alias: "vultr-free", name: "Vultr Free",
+      authType: "apikey", authModes: ["apikey"], passthroughModels: true,
+    });
+    expect(AI_PROVIDERS["vultr-free"]).toEqual(FREE_TIER_PROVIDERS["vultr-free"]);
+    expect(APIKEY_PROVIDERS["vultr-free"]).toBeUndefined();
+    expect(APIKEY_PROVIDERS.vultr).toBeDefined();
+  });
+
+  it("routes its prefix independently and preserves the free model suffix", () => {
+    expect(resolveProviderAlias("vultr-free")).toBe("vultr-free");
+    expect(parseModel("vultr-free/glm-5.3:free")).toEqual({
+      provider: "vultr-free", model: "glm-5.3:free", isAlias: false, providerAlias: "vultr-free",
+    });
+    expect(PROVIDER_MODELS["vultr-free"]).toEqual([]);
+  });
+});
 
 describe.each(EXPECTED_PROVIDERS)("$name provider", (expected) => {
   const entry = REGISTRY.find((provider) => provider.id === expected.id);

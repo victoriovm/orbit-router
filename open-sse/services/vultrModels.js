@@ -13,9 +13,19 @@ export function isVultrChatModel(model) {
     && modalityTypes(model?.output_modalities).includes("text");
 }
 
-export function parseVultrModels(payload) {
+function parseModels(payload, free) {
   const raw = Array.isArray(payload)
     ? payload
     : payload?.data || payload?.models || payload?.results || [];
-  return (Array.isArray(raw) ? raw : []).filter(isVultrChatModel);
+  return (Array.isArray(raw) ? raw : []).filter((model) =>
+    isVultrChatModel(model) && (typeof model?.id === "string" && model.id.endsWith(":free")) === free
+  );
+}
+
+export function parseVultrModels(payload) {
+  return parseModels(payload, false);
+}
+
+export function parseVultrFreeModels(payload) {
+  return parseModels(payload, true);
 }

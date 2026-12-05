@@ -16,7 +16,7 @@ import { resolveZedModels } from "open-sse/shared/zedAuth.js";
 import { resolveClineModels, resolveClinepassModels } from "open-sse/services/clinepassModels.js";
 import { discoverModalModels } from "open-sse/services/modalModels.js";
 import { NOUS_MODELS_URL, normalizeNousModels } from "open-sse/services/nous.js";
-import { parseVultrModels } from "open-sse/services/vultrModels.js";
+import { parseVultrModels, parseVultrFreeModels } from "open-sse/services/vultrModels.js";
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
 import { getCapabilitiesForModel } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
@@ -452,6 +452,10 @@ const PROVIDER_MODELS_CONFIG = {
   vultr: {
     ...createOpenAIModelsConfig("https://api.vultrinference.com/v1/models"),
     parseResponse: parseVultrModels,
+  },
+  "vultr-free": {
+    ...createOpenAIModelsConfig("https://api.vultrinference.com/v1/models"),
+    parseResponse: parseVultrFreeModels,
   },
   // OpenAI-compatible aggregators.
   tokenharbor: createOpenAIModelsConfig("https://tokenharbor.ai/v1/models"),

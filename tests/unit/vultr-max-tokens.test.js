@@ -11,36 +11,41 @@ import { getCapabilitiesForModel } from "../../open-sse/providers/capabilities.j
 import { PROVIDERS } from "../../open-sse/providers/index.js";
 import vultr from "../../open-sse/providers/registry/vultr.js";
 
-const executor = new DefaultExecutor("vultr");
-const MODEL = "vultr/glm-5.3-flash";
+describe.each([
+  { provider: "vultr", suffix: "" },
+  { provider: "vultr-free", suffix: ":free" },
+])("$provider — max_tokens is always sent", ({ provider, suffix }) => {
+  const executor = new DefaultExecutor(provider);
+  const MODEL = `vultr/glm-5.3-flash${suffix}`;
+  const LARGE_MODEL = `vultr/deepseek-v4.1-flash${suffix}`;
 
-function request(body = {}) {
-  return executor.transformRequest(MODEL, { model: MODEL, messages: [{ role: "user", content: "hi" }], ...body });
-}
-
-describe("vultr — max_tokens is always sent", () => {
+  function request(body = {}) {
+    return executor.transformRequest(MODEL, { model: MODEL, messages: [{ role: "user", content: "hi" }], ...body });
+  }
   it("declares the requireMaxTokens quirk in the registry and in PROVIDERS", () => {
     expect(vultr.transport.quirks).toEqual({ requireMaxTokens: true });
-    expect(PROVIDERS.vultr.quirks.requireMaxTokens).toBe(true);
+    expect(PROVIDERS[provider].quirks.requireMaxTokens).toBe(true);
   });
 
   it("injects the model's ceiling when the client sent no cap", () => {
     const out = request();
-    const ceiling = getCapabilitiesForModel("vultr", MODEL).maxOutput;
+    const ceiling = getCapabilitiesForModel(provider, MODEL).maxOutput;
 
     expect(ceiling).toBeGreaterThan(0);
     expect(out.max_tokens).toBe(ceiling);
   });
 
-  it("resolves the ceiling per model, not a fixed constant", () => {
+  it("uses each model's resolved ceiling, including fallback capabilities", () => {
     const small = request().max_tokens;
-    const large = executor.transformRequest("vultr/deepseek-v4.1-flash", {
-      model: "vultr/deepseek-v4.1-flash",
+    const large = executor.transformRequest(LARGE_MODEL, {
+      model: LARGE_MODEL,
       messages: [],
     }).max_tokens;
 
-    expect(large).toBe(getCapabilitiesForModel("vultr", "vultr/deepseek-v4.1-flash").maxOutput);
-    expect(large).not.toBe(small);
+    expect(large).toBe(getCapabilitiesForModel(provider, LARGE_MODEL).maxOutput);
+    expect(small).toBe(getCapabilitiesForModel(provider, MODEL).maxOutput);
+    // Free-suffixed IDs may share fallback capabilities until the catalogue is synced.
+    if (provider === "vultr") expect(large).not.toBe(small);
   });
 
   it("keeps an explicit max_tokens instead of overwriting it", () => {
@@ -57,7 +62,7 @@ describe("vultr — max_tokens is always sent", () => {
   it("ignores a non-numeric cap and falls back to the ceiling", () => {
     const out = request({ max_tokens: null, max_completion_tokens: "lots" });
 
-    expect(out.max_tokens).toBe(getCapabilitiesForModel("vultr", MODEL).maxOutput);
+    expect(out.max_tokens).toBe(getCapabilitiesForModel(provider, MODEL).maxOutput);
   });
 
   it("leaves providers without the quirk untouched", () => {

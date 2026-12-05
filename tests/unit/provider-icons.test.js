@@ -22,6 +22,12 @@ describe("provider icons", () => {
     expect(missing, `providers without a resolvable icon PNG: ${missing.join(", ")}`).toEqual([]);
   });
 
+  it("uses the existing Vultr PNG for Vultr Free", () => {
+    expect(resolveProviderIconId("vultr-free")).toBe("vultr");
+    expect(resolveProviderIconId("vultr")).toBe("vultr");
+    expect(existsSync(iconPath(resolveProviderIconId("vultr-free")))).toBe(true);
+  });
+
   it("keeps the OpenCode family on its shared brand icon", () => {
     // opencode-zen shipped without a PNG while its sibling opencode-go had one.
     for (const id of ["opencode", "opencode-go", "opencode-zen"]) {

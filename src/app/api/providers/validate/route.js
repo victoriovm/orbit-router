@@ -646,6 +646,7 @@ export async function POST(request) {
 
         case "phoenix-grove":
         case "vultr":
+        case "vultr-free":
         case "novita": {
           // /models is public here (any key gets 200), so the generic models probe can't
           // tell a bad key from a good one. Probe chat instead: 401/403 auth errors and

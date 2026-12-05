@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { parseVultrModels, isVultrChatModel } from "../../open-sse/services/vultrModels.js";
+import { parseVultrModels, parseVultrFreeModels, isVultrChatModel } from "../../open-sse/services/vultrModels.js";
 
 const model = (id, input, output) => ({
   id,
@@ -56,6 +56,42 @@ describe("vultr — /v1/models modality filter", () => {
     expect(kept.map((m) => m.id)).toEqual(["glm-5.3", "mimo-v2.6-pro"]);
     expect(kept[0]).toMatchObject({ name: "glm-5.3" });
   });
+
+  it.each(["data", "models", "results", "array"])("splits paid/free chat models in the %s payload without changing entries", (envelope) => {
+    const paid = model("glm-5.3", ["text", "image"], ["text"]);
+    const free = { ...model("glm-5.3:free", ["text", "image"], ["text"]), context_length: 128000 };
+    const notSuffix = model("glm:free-preview", ["text"], ["text"]);
+    const rows = [
+      paid, free, notSuffix,
+      model("chatterbox:free", ["text"], ["speech"]),
+      model("whisper:free", ["audio"], ["transcription"]),
+      model("image:free", ["text"], ["image"]),
+      model("video:free", ["text"], ["video"]),
+      model("embedding:free", ["text"], ["embeddings"]),
+      model("reranker:free", ["text"], ["rerank"]),
+      { id: "missing-modalities:free" },
+    ];
+    const payload = envelope === "array" ? rows : { [envelope]: rows };
+
+    expect(parseVultrModels(payload)).toEqual([paid, notSuffix]);
+    expect(parseVultrFreeModels(payload)).toEqual([free]);
+    expect(parseVultrModels(payload)[0]).toBe(paid);
+    expect(parseVultrFreeModels(payload)[0]).toBe(free);
+    expect(rows).toHaveLength(10);
+  });
+
+  it("accepts string modalities for free chat models", () => {
+    const free = { id: "legacy:free", input_modalities: ["text"], output_modalities: ["text"] };
+    expect(parseVultrFreeModels([free])).toEqual([free]);
+    expect(parseVultrModels([free])).toEqual([]);
+  });
+
+  it.each([null, undefined, {}, [], { data: {} }, { models: "invalid" }, { results: 42 }].map((payload) => [payload]))(
+    "returns no free models for malformed or empty payload %j", (payload) => {
+      expect(parseVultrFreeModels(payload)).toEqual([]);
+      expect(parseVultrModels(payload)).toEqual([]);
+    }
+  );
 
   it("tolerates bare-array and malformed payloads", () => {
     expect(parseVultrModels([model("glm-5.2", ["text"], ["text"])]).map((m) => m.id)).toEqual(["glm-5.2"]);
