@@ -7,23 +7,15 @@ import Modal from "@/shared/components/Modal";
 import { useTheme } from "@/shared/hooks/useTheme";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG } from "@/shared/constants/config";
-import { LOCALES, LOCALE_COOKIE, LOCALE_NAMES, normalizeLocale } from "@/i18n/config";
+import { LOCALES, LOCALE_NAMES, normalizeLocale } from "@/i18n/config";
 import { onLocaleChange, reloadTranslations } from "@/i18n/runtime";
 import GitUpdateCard from "./components/GitUpdateCard";
 import SettingsCardHeader from "./components/SettingsCardHeader";
-
-function getLocaleFromCookie() {
-  if (typeof document === "undefined") return "en";
-  const cookie = document.cookie
-    .split(";")
-    .find((c) => c.trim().startsWith(`${LOCALE_COOKIE}=`));
-  const value = cookie ? decodeURIComponent(cookie.split("=")[1]) : "en";
-  return normalizeLocale(value);
-}
+import { getPreferredLocale, savePreferredLocale } from "@/i18n/preference";
 
 export default function ProfilePage() {
   const { theme, setTheme, isDark } = useTheme();
-  const locale = useSyncExternalStore(onLocaleChange, getLocaleFromCookie, () => "en");
+  const locale = useSyncExternalStore(onLocaleChange, getPreferredLocale, () => "en");
   const [localeLoading, setLocaleLoading] = useState(false);
   const [localeMenuOpen, setLocaleMenuOpen] = useState(false);
   const localeMenuRef = useRef(null);
@@ -899,12 +891,7 @@ export default function ProfilePage() {
     setLocaleMenuOpen(false);
     setLocaleLoading(true);
     try {
-      const response = await fetch("/api/locale", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locale: nextLocale }),
-      });
-      if (!response.ok) throw new Error("Failed to update language");
+      await savePreferredLocale(nextLocale);
 
       await reloadTranslations();
     } catch (error) {

@@ -14,7 +14,7 @@ import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { useNotificationStore } from "@/store/notificationStore";
 import { translate } from "@/i18n/runtime";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
-import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
+import { applyQoderModelNames, getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
 import ModelRow from "./ModelRow";
 import PassthroughModelsSection from "./PassthroughModelsSection";
 import CompatibleModelsSection from "./CompatibleModelsSection";
@@ -33,9 +33,9 @@ import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 const ONE_BY_ONE_DELAY_MS = 1000;
 
 // Providers whose model list is fetched per-connection from /api/providers/[id]/models
-// instead of the static registry (cursor/cline/clinepass/zed). Cline's two feeds are
+// instead of the static registry. Cline's two feeds are
 // public; the others resolve with the connection's credentials.
-const LIVE_CATALOG_PROVIDER_IDS = ["cursor", "cline", "clinepass", "zed"];
+const LIVE_CATALOG_PROVIDER_IDS = ["cursor", "cline", "clinepass", "zed", "claude", "commandcode", "antigravity"];
 
 const MCODE_LEASE_PROVIDERS = new Set(["minimax-code", "minimax-code-global"]);
 
@@ -48,6 +48,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const RECONNECT_UNSUPPORTED_PROVIDERS = new Set(["kiro", "cursor", "zed", "gitlab", "codex", "xai", "trae", "windsurf", "xiaomi-mimo"]);
+
 export default function ProviderDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -58,6 +60,7 @@ export default function ProviderDetailPage() {
   const [providerNode, setProviderNode] = useState(null);
   const [proxyPools, setProxyPools] = useState([]);
   const [showOAuthModal, setShowOAuthModal] = useState(false);
+  const [reconnectConnectionId, setReconnectConnectionId] = useState(null);
   const [showXiaomiMimoModal, setShowXiaomiMimoModal] = useState(false);
   const [showIFlowCookieModal, setShowIFlowCookieModal] = useState(false);
   const [showAddApiKeyModal, setShowAddApiKeyModal] = useState(false);
@@ -97,7 +100,7 @@ export default function ProviderDetailPage() {
   const [oneByOneResults, setOneByOneResults] = useState({});
   const [oneByOneSummary, setOneByOneSummary] = useState(null);
   const stopOneByOneRef = useRef(false);
-const [discoveringModels, setDiscoveringModels] = useState(false);
+  const [discoveringModels, setDiscoveringModels] = useState(false);
   const [importingClineModels, setImportingClineModels] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
@@ -167,11 +170,14 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
   const authModes = providerInfo?.authModes || [];
   const isOAuth = !!OAUTH_PROVIDERS[providerId] || !!FREE_PROVIDERS[providerId] || authModes.includes("oauth");
   const supportsApiKeyAuth = !!APIKEY_PROVIDERS[providerId] || authModes.includes("apikey");
+  // Reconnect reuses the generic OAuthModal → /exchange or /poll. Providers with their own
+  // login modal or a server-side proxy that saves the connection itself are not wired yet.
+  const supportsReconnect = isOAuth && !RECONNECT_UNSUPPORTED_PROVIDERS.has(providerId);
   const isFreeNoAuth = !!FREE_PROVIDERS[providerId]?.noAuth;
   const staticModels = getModelsByProviderId(providerId);
   const models = LIVE_CATALOG_PROVIDER_IDS.includes(providerId) && liveModels.length > 0
     ? liveModels
-    : staticModels;
+    : applyQoderModelNames(staticModels, customModels, getProviderAlias(providerId));
   const providerAlias = getProviderAlias(providerId);
   
   const isOpenAICompatible = isOpenAICompatibleProvider(providerId);
@@ -487,7 +493,7 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
     fetchDisabledModels();
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
-  // Live per-connection catalogs (cursor, cline, clinepass, zed): the static
+  // Live per-connection catalogs: the static
   // registry carries no usable list, so resolve from the active connection.
   // Cline/clinepass serve it without credentials (their feeds are public).
   // Fires only when the provider id or connection list changes — no polling.
@@ -653,12 +659,14 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
             break;
           }
         }
-        if (!modelId || existingModelIds.has(modelId)) continue;
+        const isQoder = providerId === "qoder" || providerId === "qoder-cn";
+        // Qoder discovery also refreshes display names for existing models.
+        if (!modelId || (!isQoder && existingModelIds.has(modelId))) continue;
 
         const addResponse = await fetch("/api/models/custom", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ providerAlias: providerStorageAlias, id: modelId, type: "llm" }),
+          body: JSON.stringify({ providerAlias: providerStorageAlias, id: modelId, type: "llm", ...(isQoder ? { name: model.name || modelId } : {}) }),
         });
         if (!addResponse.ok) {
           failedCount += 1;
@@ -676,7 +684,7 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
       } else {
         await fetchCustomModels();
         if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("customModelChanged"));
-        useNotificationStore.getState().success(translate("Successfully added") + ` ${importedCount} ` + translate("models"));
+        useNotificationStore.getState().success(translate(providerId === "qoder" || providerId === "qoder-cn" ? "Successfully updated" : "Successfully added") + ` ${importedCount} ` + translate("models"));
       }
     } catch (error) {
       console.log("Error discovering provider models:", error);
@@ -873,6 +881,18 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
   const handleOAuthSuccess = () => {
     fetchConnections();
     setShowOAuthModal(false);
+    setReconnectConnectionId(null);
+  };
+
+  const closeOAuthModal = () => {
+    setShowOAuthModal(false);
+    setReconnectConnectionId(null);
+  };
+
+  const handleReconnect = (connection) => {
+    setShowEditModal(false);
+    setReconnectConnectionId(connection.id);
+    setShowOAuthModal(true);
   };
 
   const handleIFlowCookieSuccess = () => {
@@ -1916,8 +1936,9 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
           isOpen={showOAuthModal}
           provider={providerId}
           providerInfo={providerInfo}
+          reconnectConnectionId={reconnectConnectionId}
           onSuccess={handleOAuthSuccess}
-          onClose={() => setShowOAuthModal(false)}
+          onClose={closeOAuthModal}
         />
       )}
 
@@ -1958,6 +1979,7 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
         connection={selectedConnection}
         proxyPools={proxyPools}
         onSave={handleUpdateConnection}
+        onReconnect={supportsReconnect ? handleReconnect : undefined}
         onClose={() => setShowEditModal(false)}
       />
       {isCompatible && (
@@ -1974,10 +1996,8 @@ const [discoveringModels, setDiscoveringModels] = useState(false);
           isOpen={showAddCustomModel}
           providerAlias={providerStorageAlias}
           providerDisplayAlias={providerDisplayAlias}
-          onSave={async (modelId, caps, transport) => {
-            // caps.stt is a UI-only flag; the API accepts transports only on
-            // type "stt" records, so the save derives the type from it.
-            await handleAddCustomModel(modelId, caps?.stt ? "stt" : "llm", providerStorageAlias, caps, transport);
+          onSave={async (modelId, type, caps, transport) => {
+            await handleAddCustomModel(modelId, type, providerStorageAlias, caps, transport);
             setShowAddCustomModel(false);
           }}
           onClose={() => setShowAddCustomModel(false)}
