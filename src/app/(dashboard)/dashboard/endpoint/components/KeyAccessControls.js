@@ -34,7 +34,7 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict 
   const remove = (value) => setAllow(access.allow.filter((e) => e !== value));
 
   return (
-    <div className="mt-2" data-testid="key-access">
+    <div className="min-w-0" data-testid="key-access">
       <Toggle
         size="sm"
         checked={access.restricted}
@@ -47,8 +47,8 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict 
             <span className="text-xs text-orange-500">No combos or models allowed — this key can call nothing.</span>
           )}
           {access.allow.map((entry) => (
-            <span key={entry} className="flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-text-main">
-              {entry}
+            <span key={entry} className="flex min-w-0 max-w-full items-center gap-1 rounded-lg border border-primary/20 bg-primary/5 px-2 py-1 font-mono text-xs text-text-main">
+              <span className="min-w-0 break-all">{entry}</span>
               <button
                 onClick={() => remove(entry)}
                 className="rounded text-text-muted hover:text-red-500"
