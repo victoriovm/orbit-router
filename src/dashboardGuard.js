@@ -50,7 +50,6 @@ const PUBLIC_CATALOG_PATHS = ["/v1/models", "/api/v1/models"];
 const ALWAYS_PROTECTED = [
   "/api/shutdown",
   "/api/settings/database",
-  "/api/version/git-update",
   "/api/oauth/cursor/auto-import",
   "/api/oauth/kiro/auto-import",
   "/api/oauth/zed/auto-import",

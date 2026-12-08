@@ -9,7 +9,6 @@ import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG } from "@/shared/constants/config";
 import { LOCALES, LOCALE_NAMES, normalizeLocale } from "@/i18n/config";
 import { onLocaleChange, reloadTranslations } from "@/i18n/runtime";
-import GitUpdateCard from "./components/GitUpdateCard";
 import SettingsCardHeader from "./components/SettingsCardHeader";
 import { getPreferredLocale, savePreferredLocale } from "@/i18n/preference";
 
@@ -947,8 +946,6 @@ export default function ProfilePage() {
             </div>
           </Card>
         </div>
-
-        <GitUpdateCard />
 
         {/* Language */}
         <Card>

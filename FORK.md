@@ -188,9 +188,13 @@ Login sem senha com WebAuthn, usando `@simplewebauthn/server` e `@simplewebauthn
 
 ---
 
-## 5. Atualizador baseado em Git (substitui o updater npm)
+## 5. Atualizador baseado em Git (removido)
 
-O fork **removeu completamente** o auto-update por npm e o trocou por um fluxo Git + build + PM2.
+> **REMOVIDO (2026-12-08).** O fluxo Git + build + PM2, sua API, worker, card, configuração e testes
+> foram removidos. O updater npm padrão continua removido, preservando `dfe26dc5`.
+> A descrição abaixo registra a implementação antiga; não descreve uma funcionalidade disponível.
+
+O fork **removeu completamente** o auto-update por npm e, anteriormente, o trocou por um fluxo Git + build + PM2.
 
 **Removido:**
 - `src/lib/appUpdater.js` (200 linhas) e `src/lib/updater/updater.js` (235 linhas).
