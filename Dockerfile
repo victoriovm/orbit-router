@@ -1,8 +1,11 @@
 # syntax=docker/dockerfile:1.7
 ARG NODE_IMAGE=node:22.23.4-alpine
+ARG BUN_IMAGE=oven/bun:1.4.4-alpine
 ARG ALPINE_MIRROR=dl-cdn.alpinelinux.org
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 ARG APP_VERSION=unknown
+
+FROM ${BUN_IMAGE} AS bun
 
 FROM ${NODE_IMAGE} AS base
 ARG ALPINE_MIRROR
@@ -14,42 +17,36 @@ RUN if [ "$ALPINE_MIRROR" != "dl-cdn.alpinelinux.org" ]; then \
       sed -i "s|dl-cdn.alpinelinux.org|${ALPINE_MIRROR}|g" /etc/apk/repositories; \
     fi
 
-FROM base AS builder
+FROM base AS deps
 ARG NPM_REGISTRY
 
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN apk add --no-cache python3 make g++ linux-headers
 
-COPY package.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    npm install \
-      --registry="${NPM_REGISTRY}" \
-      --fetch-retries=5 \
-      --fetch-retry-factor=2 \
-      --fetch-retry-mintimeout=10000 \
-      --fetch-retry-maxtimeout=120000 \
-      --fetch-timeout=300000
+# The publishing workflow also builds older release sources without a Bun lockfile.
+COPY package.json bun.lock* ./
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    if [ -f bun.lock ]; then \
+      bun install --frozen-lockfile --linker=hoisted --registry="${NPM_REGISTRY}"; \
+    else \
+      bun install --linker=hoisted --registry="${NPM_REGISTRY}"; \
+    fi
 
+# Native addons must load under the runner's Node ABI, not just under Bun.
+RUN node -e 'const Database = require("better-sqlite3"); const db = new Database(":memory:"); db.prepare("SELECT 1").get(); db.close();'
+
+# Next tracing omits createRequire-loaded packages. Keep their complete dependency
+# trees separately, using the same versions as the locked application install.
+FROM deps AS lazy-runtime
+WORKDIR /opt/lazy-runtime
+RUN node -e 'const dependencies = Object.fromEntries(["wreq-js", "playwright-core"].map(name => [name, require(`/app/node_modules/${name}/package.json`).version])); require("node:fs").writeFileSync("package.json", JSON.stringify({ private: true, dependencies }));'
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --production --ignore-scripts --linker=hoisted --registry="${NPM_REGISTRY}"
+
+FROM deps AS builder
 COPY . ./
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
-
-# https://github.com/decolua/9router/issues/5245
-# wreq-js and playwright-core are lazy runtime dependencies (loaded by
-# lazyRuntime.js via createRequire). Next standalone tracing does not include
-# them, so OpenCode Free fails with HTTP 502 ("resolve is undefined").
-# Install them (with their native bindings/transitive deps) in an isolated dir
-# so the runner stage can copy them into /app/node_modules.
-RUN --mount=type=cache,target=/root/.npm \
-    mkdir -p /opt/lazy-runtime && cd /opt/lazy-runtime && \
-    npm init -y >/dev/null && \
-    npm install --no-save \
-      --registry="${NPM_REGISTRY}" \
-      --fetch-retries=5 \
-      --fetch-retry-factor=2 \
-      --fetch-retry-mintimeout=10000 \
-      --fetch-retry-maxtimeout=120000 \
-      --fetch-timeout=300000 \
-      wreq-js playwright-core
+RUN --mount=type=cache,target=/app/.next/cache npm run build
 
 FROM ${NODE_IMAGE} AS runner
 ARG ALPINE_MIRROR
@@ -87,7 +84,7 @@ COPY --from=builder /app/node_modules/sql.js ./node_modules/sql.js
 COPY --from=builder /app/node_modules/node-machine-id ./node_modules/node-machine-id
 # wreq-js + playwright-core (and deps) are lazy-loaded at runtime and omitted by
 # tracing. See https://github.com/decolua/9router/issues/5245
-COPY --from=builder /opt/lazy-runtime/node_modules/. ./node_modules/
+COPY --from=lazy-runtime /opt/lazy-runtime/node_modules/. ./node_modules/
 
 RUN mkdir -p /app/data && chown -R node:node /app && \
   mkdir -p /app/data-home && chown node:node /app/data-home && \
