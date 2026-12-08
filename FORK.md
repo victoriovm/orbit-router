@@ -280,7 +280,7 @@ O caso mais elaborado. Uma conexão Modal possui **vários endpoints** (`provide
 
 ## 7. Capacidades, saúde de contas e catálogo de modelos
 
-> **PARCIALMENTE REVERTIDA (2026-10-24).** O **catálogo models.dev puxado de hora em hora** (subseção
+> **PARCIALMENTE REVERTIDA (2026-12-08).** O **catálogo models.dev puxado de hora em hora** (subseção
 > "Catálogo models.dev puxado de hora em hora", `src/lib/modelCatalog/pull.js`, `GET/POST /api/models/catalog-pull`,
 > `src/instrumentation.js` e o card no profile) foi **removido** — `src/lib/modelCatalog/` voltou a conter apenas
 > `sync.js`, do upstream. O flag `MODEL_CATALOG_PULL` deixou de existir.
