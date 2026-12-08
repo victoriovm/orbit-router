@@ -415,9 +415,10 @@ Daí vem `generationMs = lastContentAt - firstContentAt`, que **exclui** eventos
 
 ## 9. Uso, métricas e Home
 
-> **PARCIALMENTE REVERTIDA (2026-10-24).** As **métricas de tok/s foram removidas**
+> **PARCIALMENTE REVERTIDA (2026-12-08).** As **métricas de tok/s foram removidas**
 > (`calculateTokensPerSecond`, `calculateStreamTokensPerSecond`, `serializeUsageMeta`, `tokensPerSecond`), incluindo a
-> coluna `meta` gravada em `usageHistory` e o badge `tok/s` em `UsageStats.js`. O teste `usage-throughput.test.js` foi removido.
+> instrumentação de tempo de conteúdo e o badge `tok/s` em `UsageStats.js`. O teste `usage-throughput.test.js` foi removido.
+> A coluna `usageHistory.meta` já existe no upstream e foi preservada, assim como os dados históricos e a contagem normal de tokens.
 > **Mantido:** a Home (`HomePageClient`), o endpoint `/api/dashboard/overview` + `overviewRepo.js`, a captura de
 > `pending`/`activeRequests`, o `ProviderTopology` reescrito e o redesenho de cards do `UsageStats`.
 
