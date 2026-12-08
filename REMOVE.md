@@ -1,7 +1,9 @@
 # REMOVE.md — Detalhes do fork que podem ser removidos sem diferença
 
-> **STATUS: EXECUTADO.** Os itens deste documento foram aplicados. Veja o §11 (Registro de execução) no final
-> para o que foi feito, o que foi deliberadamente **não** feito e por quê.
+> **STATUS (2026-12-08):** o levantamento e o registro de 2026-10-24 abaixo são históricos e não comprovam
+> o estado atual: várias remoções declaradas ainda estavam presentes em `13534a4e`.
+> A limpeza solicitada agora está registrada no §12 e limitada a updater Git, tok/s, correções locais de Muse/OpenCode
+> e download horário adicional de catálogo. O updater npm continua removido; as demais personalizações foram preservadas.
 
 Complemento ao [`FORK.md`](./FORK.md). Este documento lista detalhes **inconsequentes** do fork: nomes internos
 rebatizados, código morto, assets não referenciados, comentários e no-ops cosméticos. A ideia é servir de lista de
@@ -374,7 +376,10 @@ pequeno e concentrado em código morto e nomes internos.
 
 ---
 
-## 11. Registro de execução
+## 11. Registro histórico de execução (não representa o estado atual)
+
+> As alegações desta seção não correspondiam integralmente ao código encontrado em `13534a4e`.
+> Não use os números ou resultados de testes abaixo como validação da limpeza de 2026-12-08; veja o §12.
 
 Aplicado em 2026-10-24. O delta contra o upstream caiu de **263 para 214 arquivos** (excluindo os arquivos de locale:
 de 229 para 180).
@@ -437,3 +442,51 @@ trouxe de volta os cabeçalhos do upstream, enquanto o código mantém o recurso
   (`next build --webpack`), isso não afeta o fluxo normal.
 - §9 "não remova" — mantido intacto, como planejado.
 - `sk_9router`, `9router-backup-*.json`, entre outros — mantidos: são strings de produto visíveis, não cosméticas.
+
+---
+
+## 12. Limpeza solicitada em 2026-12-08
+
+### Referência e escopo
+
+Foram analisados os 86 commits de autoria de Victorio disponíveis nas referências locais (67 não-merge e 19 merges),
+com inspeção dos efeitos sobreviventes, não reversão cega dos hashes citados. A referência foi `1f3117cd`,
+confirmada como o `master` remoto de `decolua/9router` e já incorporada ao fork. O código inicial era `13534a4e`.
+
+| Ação | Commits e tratamento |
+| --- | --- |
+| Download horário adicional de catálogo | Removidos os quatro componentes introduzidos por `3071243d`: card, rota `catalog-pull`, módulo `pull.js` e inicialização. `sync.js` do upstream e o catálogo usado pelo dashboard permanecem. |
+| Updater Git | Removidos o fluxo iniciado em `920afd59`, os ajustes de `ec32a219`, `b7dff978`, `61af9c72`, `ceba6848`, `f162a77e`, `13a9adf2`, `f2725ebd`, `eb0841c5`, `45f02d51` e os trechos relacionados de `e724b74f`. Saíram worker, API, card, configuração, traduções e testes exclusivos. |
+| Contador tok/s | Removidos os efeitos de `a22c9527`, `69d5ebb8`, `bc0382e7`, `727a01c4` e `70073a73`: badge, cálculo, instrumentação de deltas, campos adicionais de persistência e testes exclusivos. `ec32a219` era apenas do updater. |
+| Correções locais de Muse/OpenCode | Removidos os deltas de `fef14fb6`, `58949040`, `30ea70e6` e resíduos de merge, incluindo o filtro duplicado e a condição específica de catálogo em `ec799f02`. As correções iniciais de `3c93f298` já tinham sido desfeitas em `b646490c`. Dezenove arquivos de protocolo/teste voltaram integralmente ao upstream; arquivos compartilhados e o fixture de provedores receberam alterações seletivas. |
+
+O updater npm padrão **continua removido**, preservando `dfe26dc5`, a limpeza no CLI e a ausência de suas rotas.
+Não houve migração destrutiva: `usageHistory.meta` já existe no upstream e permanece, assim como os dados históricos,
+os totais de tokens, custos e métricas normais de latência. Metadados antigos de tok/s deixam apenas de ser consumidos.
+
+Foram preservados branding, Home, passkeys, sessões, provedores adicionais, Vultr `requireMaxTokens`, Cline Free,
+model manager, catálogo público e capacidades genéricas. Bun, Turbopack e Docker também permanecem; apenas o
+`requestTimeout` customizado incluído com a recuperação de Muse foi retirado de `custom-server.js`.
+Cloaking, fingerprints, transporte e outras correções de Muse/OpenCode já existentes no upstream continuam presentes.
+
+### Validação atual
+
+- `bun run build:bun`: aprovado, incluindo geração de 154 páginas e cópia dos assets standalone. O Turbopack emitiu
+  dez avisos de tracing de filesystem em módulos fora das remoções; não impediram o build.
+- Suíte sem `real/**` e `*.live.test.js`, executada a partir de `tests/`, com a mesma configuração e quatro workers:
+  - Baseline isolado `13534a4e`: 508 arquivos; 33 falhando, 471 aprovados e 4 ignorados. Asserções: 75 falhas,
+    5.284 aprovadas, 14 falhas esperadas, 27 ignoradas e 1 pendente.
+  - Após limpeza: 500 arquivos; 31 falhando, 465 aprovados e 4 ignorados. Asserções: 70 falhas,
+    5.187 aprovadas, 14 falhas esperadas, 27 ignoradas e 1 pendente.
+  - Comparação dos relatórios por arquivo e nome de asserção: **nenhum novo arquivo ou asserção falhando**.
+    Dois testes existentes de `opencode-free-tool-choice` passaram; três asserções locais obsoletas de OpenCode
+    saíram com seu comportamento removido. As demais falhas, inclusive `EPERM` no cleanup SQLite no Windows,
+    já ocorriam no baseline e não foram alteradas fora do escopo.
+- Regressões focadas: 66 testes de autenticação/configuração e 431 execuções de testes Muse/OpenCode/streaming aprovadas.
+  Nos testes adicionais de uso/cache, 61 asserções passaram; uma suíte manteve o `EPERM` preexistente no `afterAll`.
+- Busca no código executável sem referências aos recursos removidos; rotas retiradas ausentes do manifesto de build;
+  traduções JSON válidas. Os arquivos dos dois updaters continuam ausentes.
+- Mantidas duas linhas em branco com espaços de `stream.js` exatamente como no upstream; são os únicos alertas de
+  whitespace no diff. A verificação sem esse alerta passa, sem alterar a configuração persistente do Git.
+
+As quatro ações foram organizadas em commits separados em uma branch de limpeza. Nenhum push foi realizado.

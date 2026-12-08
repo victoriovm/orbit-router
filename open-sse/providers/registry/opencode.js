@@ -27,10 +27,7 @@ export default {
       scope: "all",
     },
     quirks: {
-      forceAutoToolChoiceModels: [
-        "muse-spark-1.2-contributor-free",
-        "muse-spark-1.3-contributor-free",
-      ],
+      forceAutoToolChoiceModels: ["muse-spark-1.3-contributor-free"],
       // The free lane's MiMo route (OpenRouter-backed) streams thinking as
       // `reasoning` + `reasoning_details[]`, not reasoning_content. stream.js lifts
       // the alias into reasoning_content for OpenAI-shaped clients; every other
@@ -55,10 +52,4 @@ export default {
   },
   modelsFetcher: { url: "https://opencode.ai/zen/v1/models", type: "opencode-free" },
   passthroughModels: true,
-  // Responses-only endpoint for the free Muse Spark model. Auth is owned by
-  // OpenCodeExecutor.buildHeaders (Bearer public + opencode UA), so no auth
-  // descriptor is needed here.
-  transports: [
-    { format: "openai-responses", baseUrl: "https://opencode.ai/zen/v1/responses" },
-  ],
 };

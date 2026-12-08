@@ -4,10 +4,12 @@ Este repositório é um **fork** do [9router](https://github.com/decolua/9router
 O Orbit Router mantém sincronia periódica com o upstream via merges (`Merge branch 'master' of https://github.com/decolua/9router`)
 e sobrepõe, por cima disso, o conjunto de modificações descrito neste documento.
 
-> **STATUS (2026-10-24): as seções §7 (catálogo models.dev), §8 (streaming/Muse/tradutores), as métricas de tok/s da
-> §9 e a §10 inteira (build e empacotamento) foram REVERTIDAS** para reduzir conflitos de merge com o upstream.
-> Cada uma dessas seções traz um aviso no topo indicando o estado atual. O delta caiu de 263 para 214 arquivos.
-> Veja [`REMOVE.md`](./REMOVE.md) §11 para o registro completo da limpeza.
+> **STATUS (2026-12-08):** foram removidos o atualizador Git (§5), o download horário adicional de catálogo (§7),
+> as correções locais de Muse/OpenCode (§8) e as métricas de tok/s (§9), usando o upstream `1f3117cd` como referência.
+> O updater npm continua removido (`dfe26dc5`). As funcionalidades equivalentes já presentes no upstream foram preservadas.
+> Build, Bun, Docker, branding, Home, passkeys e provedores adicionais não fazem parte desta remoção.
+> Os números e o levantamento abaixo são históricos (baseline `f39d8f07`); as antigas alegações de execução em
+> 2026-10-24 não correspondiam ao código encontrado em `13534a4e`. Veja o registro atual em [`REMOVE.md`](./REMOVE.md) §12.
 
 ## Como este documento foi produzido
 
@@ -130,8 +132,9 @@ Combos, Translator, Media Providers, Providers (`CompatibleModelsSection`, `[id]
   (Total / Visíveis em `/v1/models` / Ocultos / Funcionando), filtros por provedor e status, paginação e
   "Test all models" com concorrência 4 e auto-ocultação dos que falham.
 - **Profile** — `src/app/(dashboard)/dashboard/profile/page.js`: cards ganham cabeçalho padronizado
-  (`SettingsCardHeader.js`, novo) e entram os cards **Application Update** (Git), **Passkeys** e **Model Catalog**.
-  Saíram o botão de shutdown e o uso do componente `LanguageSwitcher` (substituído por dropdown inline).
+  (`SettingsCardHeader.js`, novo) e o card **Passkeys**. Os cards **Application Update** (Git) e **Model Catalog**
+  foram removidos em 2026-12-08. Saíram o botão de shutdown e o uso do componente `LanguageSwitcher`
+  (substituído por dropdown inline).
 - **`PricingModal`** — `-w` mostra apenas +30/−4: as ~440 linhas de diff são reindentação. O ganho funcional é
   confirmação via `ConfirmModal` no "Reset to Defaults" (+ `DELETE /api/pricing`) e toasts no lugar de `alert()`.
 - **Fluxo OAuth manual** — `OAuthModal.js`, `ZedAuthModal.js`, `KiroSocialOAuthModal.js`, `XiaomiMimoAuthModal.js`:
@@ -341,12 +344,13 @@ saudáveis nem contar strike.
 
 ## 8. Streaming, Muse Spark e tradutores
 
-> **REVERTIDA (2026-10-24).** Esta seção inteira não descreve mais o código atual: todos os arquivos citados
-> foram revertidos ao upstream. Saíram os terminais de abort (`buildAbortedChatTerminalBytes`), o heartbeat SSE
-> (`SSE_HEARTBEAT`), o `parseRetryAfterMs`/`MUSE_SPARK_*` do `runtimeConfig.js`, a sentinela `[DONE]` do Muse Spark,
-> a instrumentação `markContentDelta`/`contentTiming`, as mudanças em `nonStreamingHandler`/`sseToJsonHandler`/
-> `streamToJsonConverter`, o `normalizeToolChoice` e o skip de "synthetic user" no tradutor de Responses, o
-> `failedCompletion` na resposta, o `ensureToolCallIds` e o cloak sempre-ativo do opencode.
+> **REVERTIDA (2026-12-08).** Esta seção registra o comportamento antigo do fork, não o código atual.
+> Os arquivos de protocolo Muse/OpenCode voltaram ao upstream `1f3117cd`, com edição seletiva nos arquivos compartilhados.
+> Saíram os terminais de abort locais (`buildAbortedChatTerminalBytes`), o heartbeat SSE (`SSE_HEARTBEAT`),
+> `parseRetryAfterMs`/`MUSE_SPARK_*` do `runtimeConfig.js`, a sentinela `[DONE]` adicional do Muse Spark,
+> a instrumentação `markContentDelta`/`contentTiming`, os conversores locais de Responses e seus ajustes de erros e ferramentas.
+> O cloaking e as demais correções que já pertencem ao upstream continuam presentes; não foram revertidos para versões antigas.
+> No catálogo, saíram apenas o filtro `DEAD` duplicado e a condição específica de OpenCode em `skipDynamicFetch`.
 > Testes removidos junto: `stream-abort-chat-terminal`, `translate-done-sentinel`, `retry-after-helper`,
 > `openai-responses-failure-status`, `openai-responses-synthetic-user-skip`.
 > **Mantido:** `ensureMaxTokens` (quirk do Vultr) segue em `paramSupport.js` — ele pertence ao §6, não a esta seção.
@@ -471,11 +475,10 @@ derivada de `pending.byModel` e reordenação animada via FLIP (`element.animate
 
 ## 10. Build e empacotamento
 
-> **REVERTIDA (2026-10-24).** `package.json`, `next.config.mjs`, `scripts/copy-standalone-assets.mjs`,
-> `custom-server.js`, `src/app/globals.css` (diretiva `source()`), `src/mitm/manager.js` e `.gitignore` foram
-> revertidos ao upstream. O build padrão voltou a ser **webpack** (`next build --webpack`), sem Turbopack,
-> sem `pruneRepoOnlyDirs()` e sem `requestTimeout = 0`. As 22 anotações `/* turbopackIgnore: true */` foram removidas.
-> O texto abaixo é o registro histórico do que o fork fazia.
+> **FORA DO ESCOPO (2026-12-08).** As personalizações de Bun/Turbopack, empacotamento e Docker foram mantidas.
+> Apenas `custom-server.js` voltou ao upstream, retirando o timeout de upload alterado junto com as correções de Muse.
+> A antiga declaração de reversão integral desta seção não correspondia ao código encontrado em `13534a4e`.
+> O levantamento abaixo é histórico e não inclui a atualização posterior do Dockerfile em `13534a4e`.
 
 - **Turbopack como padrão** — `package.json`: `build` roda `next build` (Turbopack), com alternativas explícitas
   `build:webpack`, `build:bun` e `build:bun:webpack`; `postbuild:bun` adicionado. `description` passou a
@@ -497,7 +500,11 @@ derivada de `pending.byModel` e reordenação animada via FLIP (`element.animate
 
 ## 11. Testes
 
-> **ATUALIZADO (2026-10-24).** Dos 25 arquivos de teste que o fork acrescentou, **6 foram removidos** por cobrirem
+> **STATUS (2026-12-08).** Além dos cinco testes de protocolo Muse e do teste de tok/s, foram removidos os dois
+> testes exclusivos do updater Git. O teste misto de catálogo mantém apenas a cobertura genérica de modelos desabilitados.
+> A lista e os resultados antigos abaixo são históricos; os resultados atuais estão em `REMOVE.md` §12.
+>
+> **LEVANTAMENTO HISTÓRICO (2026-10-24).** Dos 25 arquivos de teste que o fork acrescentou, **6 foram removidos** por cobrirem
 > features revertidas: `stream-abort-chat-terminal.test.js`, `translate-done-sentinel.test.js`,
 > `retry-after-helper.test.js`, `openai-responses-failure-status.test.js`,
 > `openai-responses-synthetic-user-skip.test.js` (§8) e `usage-throughput.test.js` (tok/s, §9).

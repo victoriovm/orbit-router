@@ -27,9 +27,6 @@ const DOT_VERSION_PROVIDERS = new Set(["kr", "kiro"]);
 
 // Find a registry entry by id. For Kiro models, tolerates dash/dot version separators
 // ("claude-sonnet-4-5" ~= "claude-sonnet-4.5"). Other providers use exact match only.
-// A trailing "(level)" thinking suffix never matches a registry id, so strip it
-// before lookup — metadata (targetFormat/supportedFormats/strip) belongs to the
-// base id; getModelUpstreamId re-appends the suffix for applyThinking.
 function findModel(models, modelId, aliasOrId) {
   if (!models) return undefined;
   const baseModelId = typeof modelId === "string"
