@@ -160,6 +160,7 @@ import p157 from "./opendesign-go.js";
 import p158 from "./deeprelay.js";
 import p159 from "./qwencloud.js";
 import p160 from "./vultr-free.js";
+import p161 from "./desearch.js";
 export default [
   p0,
   p1,
@@ -320,4 +321,5 @@ export default [
   p158,
   p159,
   p160,
+  p161,
 ];
